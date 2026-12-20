@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>إدارة المُنّعم للتعَلم</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#04bddc,#0783a0);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.box{background:#fff;border-radius:22px;padding:30px 26px;max-width:400px;width:100%;box-shadow:0 24px 60px rgba(0,60,80,.35);text-align:center;box-sizing:border-box}
+h1{font-size:22px;color:#163b45;margin:0 0 8px}
+p{color:#5b7a83;margin:0 0 16px;font-size:15px;line-height:1.7}
+label{display:block;text-align:right;font-weight:700;color:#163b45;margin:12px 0 6px;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #d7edf2;border-radius:12px;font-size:16px}
+button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;cursor:pointer;background:#04bddc;color:#fff;font-size:17px;font-weight:900}
+button:disabled{opacity:.6}
+.err{color:#c0392b;font-weight:700;margin-top:14px;min-height:22px;font-size:14.5px}
+.ok{color:#0e9f6e;font-weight:900;font-size:18px}
+</style>
+</head>
+<body>
+<div class="box" id="box">
+<h1>إدارة المُنّعم للتعَلم</h1>
+<p id="msg">جارٍ فتح صفحة الإدارة…</p>
+<div class="err" id="err"></div>
+</div>
+<script>
+(function () {
+  var FN = "https://zglwlkdphamyvoiibxkx.supabase.co/functions/v1/owner-reset";
+  var params = new URLSearchParams(location.search);
+  var enter = params.get("enter") || "";
+  var t = params.get("t") || "";
+  var box = document.getElementById("box");
+  var msg = document.getElementById("msg");
+  var err = document.getElementById("err");
+
+  function loadAdmin() {
+    msg.textContent = "جارٍ تحميل صفحة الإدارة…";
+    return fetch(FN + "?admin=1", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("admin"); return r.text(); })
+      .then(function (html) { document.open(); document.write(html); document.close(); });
+  }
+  function fail(text) { msg.textContent = ""; err.textContent = text; }
+
+  if (t) {
+    box.innerHTML =
+      "<h1>تعيين كلمة مرور جديدة</h1>" +
+      "<p>اكتبي كلمة مرور جديدة لحساب المالكة، ثم اضغطي حفظ.</p>" +
+      "<label for='p1'>كلمة المرور الجديدة</label>" +
+      "<input id='p1' type='password' autocomplete='new-password' dir='ltr'>" +
+      "<label for='p2'>تأكيد كلمة المرور</label>" +
+      "<input id='p2' type='password' autocomplete='new-password' dir='ltr'>" +
+      "<button id='save' type='button'>حفظ كلمة المرور</button>" +
+      "<div class='err' id='perr'></div>";
+    var save = document.getElementById("save");
+    var perr = document.getElementById("perr");
+    save.onclick = function () {
+      var p1 = document.getElementById("p1").value;
+      var p2 = document.getElementById("p2").value;
+      if (p1.length < 8) { perr.textContent = "كلمة المرور قصيرة، اجعليها 8 أحرف على الأقل."; return; }
+      if (p1 !== p2) { perr.textContent = "كلمتا المرور غير متطابقتين، أعيدي كتابتهما."; return; }
+      save.disabled = true; save.textContent = "جارٍ الحفظ…"; perr.textContent = "";
+      fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token_hash: t, password: p1, confirm: p2 }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok) {
+          box.innerHTML = "<p class='ok'>تم الحفظ ✓</p>" +
+            "<p>حُفظت كلمة مرورك الجديدة. ادخلي الآن إلى صفحة الإدارة.</p>" +
+            "<button id='go' type='button'>فتح صفحة الإدارة الآن</button>";
+          document.getElementById("go").onclick = function () {
+            history.replaceState(null, "", location.pathname);
+            loadAdmin().catch(function () { fail("تعذّر تحميل صفحة الإدارة، أعيدي فتح الرابط."); });
+          };
+        } else {
+          perr.textContent = (d && d.message) || "تعذّر الحفظ، اطلبي من زين رابطاً جديداً.";
+          save.disabled = false; save.textContent = "حفظ كلمة المرور";
+        }
+      }).catch(function () {
+        perr.textContent = "لم يصل الطلب، تأكدي من الاتصال وVPN ثم حاولي مرة أخرى.";
+        save.disabled = false; save.textContent = "حفظ كلمة المرور";
+      });
+    };
+    return;
+  }
+
+  if (enter) {
+    msg.textContent = "جارٍ تسجيل دخولك إلى الإدارة…";
+    fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enter: enter }) })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) { fail((d && d.message) || "تعذّر الدخول، اطلبي من زين رابطاً جديداً."); return; }
+      history.replaceState(null, "", location.pathname +
+        "#access_token=" + encodeURIComponent(d.access_token) +
+        "&refresh_token=" + encodeURIComponent(d.refresh_token));
+      return loadAdmin();
+    }).catch(function () { fail("لم يصل الطلب، تأكدي من الاتصال وVPN ثم أعيدي فتح الرابط."); });
+    return;
+  }
+
+  loadAdmin().catch(function () {
+    fail("تعذّر تحميل صفحة الإدارة، تأكدي من الاتصال وVPN ثم أعيدي فتح الرابط.");
+  });
+})();
+</script>
+</body>
+</html>
